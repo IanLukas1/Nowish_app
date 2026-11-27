@@ -1,6 +1,6 @@
 // Nowish service worker: l'app funziona offline.
 // A ogni rilascio aumentare CACHE, così i telefoni scaricano la nuova versione.
-const CACHE = 'nowish-v2';
+const CACHE = 'nowish-v3';
 const PAGE = './';
 const ASSETS = [
   PAGE,
