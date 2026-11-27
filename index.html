@@ -898,9 +898,7 @@ window.addEventListener('appinstalled', () => { $('install-banner').hidden = tru
 
 /* ---------- Offline (service worker) ---------- */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js').catch(() => {});
-  });
+  navigator.serviceWorker.register('service-worker.js', { scope: './' }).catch(() => {});
 }
 
 /* ---------- Avvio ---------- */
