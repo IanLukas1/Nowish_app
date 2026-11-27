@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nowish</title>
+<meta name="description" content="One task that fits right now.">
+<meta name="theme-color" content="#F5F1EA">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nowish">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('nowish.theme'); } catch (e) {}
+  if (t !== 'light' && t !== 'dark') {
+    t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<style>
+  [data-theme="light"] {
+    --bg: #F5F1EA; --card: #E9E4DA; --line: #DDD6C9;
+    --text: #2E2C28; --muted: #6B675F;
+    --accent: #6F9A82; --on-accent: #FFFFFF;
+    --e1-bg: #DCE7F0; --e1: #3F6A8E;
+    --e2-bg: #EDE3CC; --e2: #7A6230;
+    --e3-bg: #F1DDD4; --e3: #8E4B33;
+    --t-bg: #E2DDD2;
+  }
+  [data-theme="dark"] {
+    --bg: #2C2E34; --card: #3A3D44; --line: #45484F;
+    --text: #E6E3DC; --muted: #ABA9A3;
+    --accent: #8FB8A0; --on-accent: #14261C;
+    --e1-bg: #334453; --e1: #9EC2E0;
+    --e2-bg: #45402F; --e2: #D1B77E;
+    --e3-bg: #4A3730; --e3: #E3A58F;
+    --t-bg: #4A4D55;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 17px; line-height: 1.5; min-height: 100dvh;
+    transition: background-color .2s, color .2s;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .app {
+    max-width: 480px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 16px) 20px calc(env(safe-area-inset-bottom) + 24px);
+    min-height: 100dvh; display: flex; flex-direction: column;
+  }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  .brand { font-size: 20px; font-weight: 600; letter-spacing: .2px; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); }
+  .icon-btn:active { background: var(--card); }
+  .icon-btn svg { width: 22px; height: 22px; }
+
+  main { flex: 1; display: flex; flex-direction: column; }
+  h1 { font-size: 26px; font-weight: 600; margin: 0 0 20px; line-height: 1.25; }
+  .spacer { flex: 1; min-height: 24px; }
+
+  .field {
+    width: 100%; height: 56px; padding: 0 18px; border-radius: 16px;
+    border: 1.5px solid var(--line); background: var(--card); outline: none;
+  }
+  .field:focus { border-color: var(--accent); }
+  .field::placeholder { color: var(--muted); }
+
+  .label { font-size: 14px; color: var(--muted); margin: 22px 0 8px; }
+  .q { font-size: 20px; font-weight: 600; margin: 8px 0 12px; }
+  .q + .chips { margin-bottom: 28px; }
+  .chips { display: grid; gap: 8px; }
+  .chips.three { grid-template-columns: repeat(3, 1fr); }
+  .chips.four { grid-template-columns: repeat(4, 1fr); }
+  .chip { height: 52px; border-radius: 14px; background: var(--card); border: 1.5px solid transparent; font-size: 16px; }
+  .chip[aria-pressed="true"] { background: var(--t-bg); border-color: var(--text); font-weight: 600; }
+  .chip[data-e="1"][aria-pressed="true"] { background: var(--e1-bg); color: var(--e1); border-color: var(--e1); }
+  .chip[data-e="2"][aria-pressed="true"] { background: var(--e2-bg); color: var(--e2); border-color: var(--e2); }
+  .chip[data-e="3"][aria-pressed="true"] { background: var(--e3-bg); color: var(--e3); border-color: var(--e3); }
+
+  .actions { display: flex; gap: 10px; margin-top: 24px; }
+  .actions .btn { flex: 1; }
+  .btn { flex: none; height: 56px; border-radius: 16px; font-size: 17px; background: var(--card); width: 100%; }
+  .btn.strong { font-weight: 600; }
+  .btn.primary { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .btn.big { height: 64px; font-size: 18px; }
+  .btn:active { transform: scale(.98); }
+  .stack { display: grid; gap: 10px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .link-row {
+    margin-top: 16px; width: 100%; height: 56px; padding: 0 18px; border-radius: 16px;
+    border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: space-between;
+  }
+  .link-row .count { color: var(--muted); }
+
+  .list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .item { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 16px; padding: 8px 6px 8px 16px; min-height: 64px; }
+  .item-main { flex: 1; min-width: 0; text-align: left; padding: 6px 0; }
+  .item-title { display: block; overflow-wrap: anywhere; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .item .tags { margin-top: 6px; }
+  .tag { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--t-bg); color: var(--muted); }
+  .tags.lg .tag { font-size: 14px; padding: 4px 12px; }
+  .tag[data-e="1"] { background: var(--e1-bg); color: var(--e1); }
+  .tag[data-e="2"] { background: var(--e2-bg); color: var(--e2); }
+  .tag[data-e="3"] { background: var(--e3-bg); color: var(--e3); }
+  .empty { color: var(--muted); text-align: center; margin-top: 48px; }
+
+  /* Focus */
+  .focus-title { font-size: 28px; font-weight: 600; line-height: 1.25; margin: 20px 0 0; overflow-wrap: anywhere; }
+  .clock { font-size: 64px; font-weight: 300; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: 1px; margin: 32px 0 4px; }
+  .clock-status { text-align: center; color: var(--muted); font-size: 15px; min-height: 24px; }
+  .bar { height: 6px; border-radius: 3px; background: var(--card); margin: 16px 0 20px; overflow: hidden; }
+  .bar > span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width .25s linear; }
+  .timeup { text-align: center; font-size: 17px; margin: 0 0 12px; }
+
+  /* Successo */
+  .win { text-align: center; padding-top: 40px; }
+  .check {
+    width: 112px; height: 112px; border-radius: 50%; margin: 0 auto 24px;
+    background: var(--accent); color: var(--on-accent); display: grid; place-items: center;
+    animation: pop .45s cubic-bezier(.2, 1.4, .4, 1);
+  }
+  .check svg { width: 56px; height: 56px; }
+  .check path { stroke-dasharray: 30; stroke-dashoffset: 30; animation: draw .35s .2s ease-out forwards; }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .win-text { font-size: 24px; font-weight: 600; margin: 0 0 6px; }
+  .win-sub { color: var(--muted); margin: 0; }
+
+  .note { text-align: center; padding-top: 48px; }
+  .note p { font-size: 20px; margin: 0 0 8px; }
+
+  /* Toast e conferma */
+  .toast {
+    position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 12px);
+    transform: translate(-50%, -20px); opacity: 0; pointer-events: none;
+    background: var(--text); color: var(--bg); border-radius: 14px; padding: 12px 16px; min-height: 48px;
+    display: flex; align-items: center; gap: 16px; max-width: calc(100% - 40px); transition: opacity .2s, transform .2s; z-index: 5;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast button { color: var(--bg); font-weight: 600; text-decoration: underline; padding: 6px 0; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, .45); z-index: 10;
+    display: flex; align-items: flex-end; justify-content: center; padding: 16px;
+  }
+  .sheet {
+    width: 100%; max-width: 440px; background: var(--bg); border-radius: 22px;
+    padding: 24px 20px calc(env(safe-area-inset-bottom) + 20px);
+  }
+  .sheet h2 { font-size: 22px; margin: 0 0 4px; }
+  .sheet p { color: var(--muted); margin: 0 0 20px; }
+
+  /* Banner installazione, footer, istruzioni */
+  .banner {
+    background: var(--card); border-radius: 16px; padding: 14px 16px; margin-bottom: 20px;
+    font-size: 15px;
+  }
+  .banner p { margin: 0 0 10px; }
+  .banner .row2 { gap: 8px; }
+  .banner .btn { height: 44px; font-size: 15px; }
+  .footer {
+    display: flex; justify-content: center; gap: 6px; flex-wrap: wrap;
+    margin-top: 16px; font-size: 14px; color: var(--muted);
+  }
+  .footer a, .footer button { color: var(--muted); text-decoration: none; padding: 8px 4px; font-size: 14px; }
+  .footer a:active, .footer button:active { color: var(--text); }
+  .steps { margin: 0 0 20px; padding-left: 22px; }
+  .steps li { margin-bottom: 8px; }
+  .share-ico { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; }
+
+  [hidden] { display: none !important; }
+  #back[hidden] { display: grid !important; visibility: hidden; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+    .check path { stroke-dashoffset: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <button class="icon-btn" id="back" data-t-label="back" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+    </button>
+    <span class="brand">Nowish</span>
+    <button class="icon-btn" id="theme" data-t-label="themeToggle">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9A7 7 0 0 1 12 3z"/></svg>
+    </button>
+  </header>
+
+  <!-- 1. Brain Dump -->
+  <main id="view-dump">
+    <div class="banner" id="install-banner" hidden>
+      <p id="install-text"></p>
+      <div class="row2">
+        <button class="btn" id="install-later" data-t="notNow"></button>
+        <button class="btn primary" id="install-go"></button>
+      </div>
+    </div>
+    <h1 id="form-title" data-t="dumpTitle"></h1>
+    <form id="form" autocomplete="off">
+      <label class="sr-only" for="title" data-t="dumpPlaceholder"></label>
+      <input class="field" id="title" maxlength="140" enterkeyhint="done" data-t-ph="dumpPlaceholder">
+      <div class="label" id="lbl-energy" data-t="energy"></div>
+      <div class="chips three" role="group" aria-labelledby="lbl-energy" id="energy">
+        <button type="button" class="chip" data-e="1" data-v="1" data-t="low"></button>
+        <button type="button" class="chip" data-e="2" data-v="2" data-t="med"></button>
+        <button type="button" class="chip" data-e="3" data-v="3" data-t="high"></button>
+      </div>
+      <div class="label" id="lbl-time" data-t="time"></div>
+      <div class="chips four" role="group" aria-labelledby="lbl-time" id="time">
+        <button type="button" class="chip" data-v="5">5m</button>
+        <button type="button" class="chip" data-v="15">15m</button>
+        <button type="button" class="chip" data-v="30">30m</button>
+        <button type="button" class="chip" data-v="60">60m+</button>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" id="cancel" data-t="cancel" hidden></button>
+        <button type="submit" class="btn strong" id="submit" data-t="add"></button>
+      </div>
+    </form>
+    <button class="link-row" id="open-list"><span data-t="allTasks"></span><span class="count" id="count">0</span></button>
+    <div class="spacer"></div>
+    <button class="btn primary big" id="go-now" data-t="whatNow"></button>
+    <nav class="footer" id="footer">
+      <a id="feedback" target="_blank" rel="noopener" data-t="feedback"></a>
+      <span aria-hidden="true">·</span>
+      <button id="open-backup" data-t="backup"></button>
+    </nav>
+  </main>
+
+  <!-- Lista -->
+  <main id="view-list" hidden>
+    <h1 data-t="allTasks"></h1>
+    <ul class="list" id="list"></ul>
+    <p class="empty" id="empty" data-t="emptyList" hidden></p>
+  </main>
+
+  <!-- 2. Stato attuale -->
+  <main id="view-now" hidden>
+    <div class="q" id="q-energy" data-t="howEnergy"></div>
+    <div class="chips three" role="group" aria-labelledby="q-energy" id="now-energy">
+      <button type="button" class="chip" data-e="1" data-v="1" data-t="low"></button>
+      <button type="button" class="chip" data-e="2" data-v="2" data-t="med"></button>
+      <button type="button" class="chip" data-e="3" data-v="3" data-t="high"></button>
+    </div>
+    <div class="q" id="q-time" data-t="howTime"></div>
+    <div class="chips four" role="group" aria-labelledby="q-time" id="now-time">
+      <button type="button" class="chip" data-v="5">5m</button>
+      <button type="button" class="chip" data-v="15">15m</button>
+      <button type="button" class="chip" data-v="30">30m</button>
+      <button type="button" class="chip" data-v="60">60m+</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn primary big" id="pick" data-t="pickOne"></button>
+  </main>
+
+  <!-- 3. Focus -->
+  <main id="view-focus" hidden>
+    <div class="tags lg" id="f-tags"></div>
+    <p class="focus-title" id="f-title"></p>
+    <div class="clock" id="f-clock" aria-live="off">15:00</div>
+    <div class="clock-status" id="f-status"></div>
+    <div class="bar" aria-hidden="true"><span id="f-bar"></span></div>
+    <div id="f-timeup" hidden>
+      <p class="timeup" data-t="timeUp"></p>
+      <button class="btn" id="f-more" data-t="keepGoing5"></button>
+    </div>
+    <button class="btn strong" id="f-timer" data-t="startTimer"></button>
+    <div class="spacer"></div>
+    <div class="row2">
+      <button class="btn big" id="f-skip" data-t="skip"></button>
+      <button class="btn primary big" id="f-done" data-t="done"></button>
+    </div>
+  </main>
+
+  <!-- Completato -->
+  <main id="view-win" hidden>
+    <div class="win">
+      <div class="check" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+      </div>
+      <p class="win-text" data-t="win"></p>
+      <p class="win-sub" id="win-sub"></p>
+    </div>
+    <div class="spacer"></div>
+    <div class="stack">
+      <button class="btn primary big" id="win-next" data-t="nextOne"></button>
+      <button class="btn big" id="win-stop" data-t="goodForNow"></button>
+    </div>
+  </main>
+
+  <!-- Nessun task compatibile -->
+  <main id="view-none" hidden>
+    <div class="note"><p id="none-text"></p></div>
+    <div class="spacer"></div>
+    <div class="stack">
+      <button class="btn primary big" id="none-harder" data-t="harder"></button>
+      <button class="btn big" id="none-more" data-t="moreTime"></button>
+      <button class="btn big" id="none-add" data-t="addTask"></button>
+    </div>
+  </main>
+</div>
+
+<div class="overlay" id="confirm" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="c-title">
+    <h2 id="c-title" data-t="almostTitle"></h2>
+    <p id="c-body" data-t="almostBody"></p>
+    <div class="stack">
+      <button class="btn primary big" id="c-stay" data-t="keepGoing"></button>
+      <button class="btn big" id="c-leave" data-t="skipAnyway"></button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="sheet-ios" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ios-title">
+    <h2 id="ios-title" data-t="iosTitle"></h2>
+    <ol class="steps">
+      <li><span data-t="iosStep1"></span>
+        <svg class="share-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
+      </li>
+      <li data-t="iosStep2"></li>
+      <li data-t="iosStep3"></li>
+    </ol>
+    <button class="btn primary big" id="ios-ok" data-t="gotIt"></button>
+  </div>
+</div>
+
+<div class="overlay" id="sheet-backup" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bk-title">
+    <h2 id="bk-title" data-t="backup"></h2>
+    <p data-t="backupBody"></p>
+    <div class="stack">
+      <button class="btn primary big" id="bk-export" data-t="exportBackup"></button>
+      <button class="btn big" id="bk-import" data-t="importBackup"></button>
+      <button class="btn" id="bk-close" data-t="close"></button>
+    </div>
+    <input type="file" id="bk-file" accept="application/json,.json" hidden>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span id="toast-msg"></span>
+  <button id="toast-undo" data-t="undo" hidden></button>
+</div>
+
+<script>
+'use strict';
+{
+/* ---------- Testi ---------- */
+const STR = {
+  en: {
+    dumpTitle: 'Empty your head', editTitle: 'Edit task',
+    dumpPlaceholder: "What's on your mind?",
+    energy: 'Energy', time: 'Time', low: 'Low', med: 'Med', high: 'High',
+    add: 'Add', save: 'Save', cancel: 'Cancel', back: 'Back',
+    allTasks: 'All tasks', emptyList: "Nothing here. That's allowed.",
+    added: 'Added', saved: 'Saved', deleted: 'Task deleted', undo: 'Undo',
+    delete: 'Delete', edit: 'Edit', themeToggle: 'Switch theme', needTitle: 'Write something first',
+    whatNow: 'What now?',
+    howEnergy: "How's your energy?", howTime: 'How much time do you have?', pickOne: 'Pick one for me',
+    startTimer: 'Start timer', pause: 'Pause', resume: 'Resume',
+    ready: 'Start when you feel ready', running: 'Running', paused: 'Paused',
+    done: 'Done', skip: 'Skip',
+    timeUp: "Time's up. Keep going or call it done?", keepGoing5: 'Keep going, +5 min',
+    almostTitle: "You're almost there.", almostBody: 'Stay for the last few minutes?',
+    startedTitle: "You've started.", startedBody: 'Sure you want to stop?',
+    keepGoing: 'Keep going', skipAnyway: 'Skip anyway',
+    win: 'Nice. One less thing.', winToday: (n) => n === 1 ? '1 done today' : n + ' done today',
+    nextOne: 'Next one', goodForNow: "I'm good for now",
+    nothingFits: 'Nothing fits right now. Rest counts too.',
+    noTasks: 'No tasks yet. Empty your head first.',
+    moreTime: 'I have more time', addTask: 'Add a task',
+    harder: 'Try a slightly harder one', stretch: 'A bit of a stretch',
+    feedback: "Suggest a feature · What's next", backup: 'Backup', close: 'Close',
+    backupBody: 'Your tasks live only on this device. Save a copy now and then, or move them to a new phone.',
+    exportBackup: 'Export backup', importBackup: 'Import backup',
+    exported: 'Backup saved', imported: 'Backup restored', badFile: "That file doesn't look like a Nowish backup",
+    notNow: 'Not now', showHow: 'Show me how', install: 'Install',
+    iosBanner: 'Install Nowish so your tasks stay safe on this iPhone.',
+    androidBanner: 'Install Nowish for quick access, even offline.',
+    iosTitle: 'Add Nowish to your Home Screen',
+    iosStep1: 'In Safari, tap the Share button',
+    iosStep2: 'Scroll down and tap "Add to Home Screen"',
+    iosStep3: 'Tap "Add". Open Nowish from the new icon from now on.',
+    gotIt: 'Got it'
+  }
+};
+const lang = 'en';
+const t = (k) => STR[lang][k] ?? k;
+
+/* ---------- Dati ---------- */
+const KEY = 'nowish.v1';
+const TIMES = [5, 15, 30, 60];
+const VERSION = '1.0';
+// Sostituire con l'indirizzo del form Tally (campi nascosti: days, done, since, v)
+const FEEDBACK_URL = 'https://tally.so/r/XXXXXX';
+const defaults = () => ({
+  tasks: [], prefs: { energy: 2, time: 15 }, now: { energy: 2, time: 15 }, active: null,
+  stats: { since: null, days: 0, lastDay: null, done: 0 },
+  ui: { bannerHiddenAt: 0 }
+});
+
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY));
+    if (d && Array.isArray(d.tasks)) {
+      const def = defaults();
+      return {
+        ...def, ...d,
+        prefs: { ...def.prefs, ...d.prefs }, now: { ...def.now, ...d.now },
+        stats: { ...def.stats, ...d.stats }, ui: { ...def.ui, ...d.ui }
+      };
+    }
+  } catch (e) {}
+  return defaults();
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
+let state = load();
+const openTasks = () => state.tasks.filter((x) => !x.done);
+const byId = (id) => state.tasks.find((x) => x.id === id);
+
+/* ---------- DOM ---------- */
+const $ = (id) => document.getElementById(id);
+const views = ['dump', 'list', 'now', 'focus', 'win', 'none'];
+let current = 'dump';
+
+function applyStrings() {
+  document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t); });
+  document.querySelectorAll('[data-t-ph]').forEach((el) => { el.placeholder = t(el.dataset.tPh); });
+  document.querySelectorAll('[data-t-label]').forEach((el) => { el.setAttribute('aria-label', t(el.dataset.tLabel)); });
+}
+
+function show(view) {
+  current = view;
+  views.forEach((v) => { $('view-' + v).hidden = v !== view; });
+  $('back').hidden = view === 'dump' && !editingId;
+  if (view === 'list') renderList();
+  if (view === 'dump') renderCount();
+  window.scrollTo(0, 0);
+}
+
+/* ---------- Tema ---------- */
+function setTheme(th, persist) {
+  document.documentElement.dataset.theme = th;
+  document.querySelector('meta[name="theme-color"]').content = th === 'dark' ? '#2C2E34' : '#F5F1EA';
+  if (persist) { try { localStorage.setItem('nowish.theme', th); } catch (e) {} }
+}
+$('theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true));
+if (window.matchMedia) {
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+    let manual = null;
+    try { manual = localStorage.getItem('nowish.theme'); } catch (err) {}
+    if (!manual) setTheme(e.matches ? 'dark' : 'light', false);
+  });
+}
+
+/* ---------- Pulsanti a scelta ---------- */
+function setChoice(group, value) {
+  group.querySelectorAll('.chip').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.v) === value)));
+}
+function getChoice(group) {
+  const b = group.querySelector('[aria-pressed="true"]');
+  return b ? Number(b.dataset.v) : null;
+}
+document.querySelectorAll('.chips').forEach((group) => {
+  group.addEventListener('click', (e) => {
+    const b = e.target.closest('.chip');
+    if (b) setChoice(group, Number(b.dataset.v));
+  });
+});
+
+/* ---------- 1. Brain Dump ---------- */
+let editingId = null;
+
+function resetForm() {
+  editingId = null;
+  $('title').value = '';
+  setChoice($('energy'), state.prefs.energy);
+  setChoice($('time'), state.prefs.time);
+  $('form-title').textContent = t('dumpTitle');
+  $('submit').textContent = t('add');
+  $('cancel').hidden = true;
+  $('open-list').hidden = false;
+  $('go-now').hidden = false;
+}
+
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const title = $('title').value.trim();
+  if (!title) { toast(t('needTitle')); $('title').focus(); return; }
+  const energy = getChoice($('energy'));
+  const time = getChoice($('time'));
+
+  if (editingId) {
+    const task = byId(editingId);
+    if (task) Object.assign(task, { title, energy, time });
+    save(); toast(t('saved')); resetForm(); show('list');
+    return;
+  }
+  state.tasks.push({ id: uid(), title, energy, time, created: Date.now(), done: false });
+  state.prefs = { energy, time };
+  save(); resetForm(); renderCount(); toast(t('added'));
+  $('title').focus();
+});
+$('cancel').addEventListener('click', () => { resetForm(); show('list'); });
+
+function startEdit(id) {
+  const task = byId(id);
+  if (!task) return;
+  editingId = id;
+  $('title').value = task.title;
+  setChoice($('energy'), task.energy);
+  setChoice($('time'), task.time);
+  $('form-title').textContent = t('editTitle');
+  $('submit').textContent = t('save');
+  $('cancel').hidden = false;
+  $('open-list').hidden = true;
+  $('go-now').hidden = true;
+  show('dump');
+  $('title').focus();
+}
+
+/* ---------- Lista ---------- */
+const timeLabel = (m) => (m >= 60 ? '60m+' : m + 'm');
+const energyLabel = (e) => t(['', 'low', 'med', 'high'][e]);
+
+function makeTags(task, box) {
+  const te = document.createElement('span');
+  te.className = 'tag'; te.dataset.e = task.energy; te.textContent = energyLabel(task.energy) + ' energy';
+  const tt = document.createElement('span');
+  tt.className = 'tag'; tt.textContent = timeLabel(task.time);
+  box.replaceChildren(te, tt);
+}
+
+function renderCount() { $('count').textContent = openTasks().length; }
+
+function renderList() {
+  const tasks = openTasks().slice().sort((a, b) => b.created - a.created);
+  const ul = $('list');
+  ul.replaceChildren();
+  $('empty').hidden = tasks.length > 0;
+  tasks.forEach((task) => {
+    const li = document.createElement('li');
+    li.className = 'item';
+    const main = document.createElement('button');
+    main.className = 'item-main';
+    main.setAttribute('aria-label', t('edit') + ': ' + task.title);
+    main.addEventListener('click', () => startEdit(task.id));
+    const title = document.createElement('span');
+    title.className = 'item-title'; title.textContent = task.title;
+    const tags = document.createElement('span');
+    tags.className = 'tags'; makeTags(task, tags);
+    main.append(title, tags);
+    const del = document.createElement('button');
+    del.className = 'icon-btn';
+    del.setAttribute('aria-label', t('delete') + ': ' + task.title);
+    del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+    del.addEventListener('click', () => removeTask(task.id));
+    li.append(main, del);
+    ul.append(li);
+  });
+}
+
+function removeTask(id) {
+  const i = state.tasks.findIndex((x) => x.id === id);
+  if (i < 0) return;
+  const [removed] = state.tasks.splice(i, 1);
+  save(); renderList(); renderCount();
+  toast(t('deleted'), () => { state.tasks.splice(i, 0, removed); save(); renderList(); renderCount(); });
+}
+$('open-list').addEventListener('click', () => show('list'));
+
+/* ---------- 2. Stato attuale + scelta del task ---------- */
+const skipped = new Set();
+let lastId = null;
+
+$('go-now').addEventListener('click', () => {
+  setChoice($('now-energy'), state.now.energy);
+  setChoice($('now-time'), state.now.time);
+  skipped.clear();
+  show('now');
+});
+
+$('pick').addEventListener('click', () => {
+  state.now = { energy: getChoice($('now-energy')), time: getChoice($('now-time')) };
+  save();
+  pick();
+});
+
+const timeFits = (x) => state.now.time >= 60 || x.time <= state.now.time;
+
+function compatible() {
+  return openTasks().filter((x) => x.energy <= state.now.energy && timeFits(x));
+}
+
+// Task di un solo livello di energia sopra, che stanno nel tempo disponibile
+function harderPool() {
+  return openTasks().filter((x) => x.energy === state.now.energy + 1 && timeFits(x));
+}
+
+function showNone() {
+  const any = openTasks().length > 0;
+  const harder = harderPool().length > 0;
+  const moreTime = state.now.time < 60 && openTasks().some((x) => x.energy <= state.now.energy && !timeFits(x));
+  $('none-text').textContent = any ? t('nothingFits') : t('noTasks');
+  $('none-harder').hidden = !harder;
+  $('none-more').hidden = !moreTime;
+  $('none-more').classList.toggle('primary', moreTime && !harder);
+  show('none');
+}
+
+function pick() {
+  const pool = compatible();
+  if (!pool.length) { showNone(); return; }
+  let fresh = pool.filter((x) => !skipped.has(x.id));
+  if (!fresh.length) {
+    skipped.clear();
+    fresh = pool.filter((x) => x.id !== lastId);
+    if (!fresh.length) fresh = pool;
+  }
+  openFocus(fresh[Math.floor(Math.random() * fresh.length)]);
+}
+
+$('none-more').addEventListener('click', () => {
+  const i = TIMES.indexOf(state.now.time);
+  if (i < TIMES.length - 1) state.now.time = TIMES[i + 1];
+  save();
+  pick();
+});
+$('none-harder').addEventListener('click', () => {
+  const pool = harderPool();
+  if (pool.length) openFocus(pool[Math.floor(Math.random() * pool.length)], true);
+});
+$('none-add').addEventListener('click', () => { resetForm(); show('dump'); $('title').focus(); });
+
+/* ---------- 3. Focus + timer ---------- */
+let tickId = null;
+
+function openFocus(task, stretch) {
+  lastId = task.id;
+  const total = task.time * 60;
+  state.active = { id: task.id, total, remaining: total, endAt: null, started: false, stretch: !!stretch };
+  save();
+  renderFocus();
+  show('focus');
+}
+
+function remainingNow() {
+  const a = state.active;
+  if (!a) return 0;
+  return a.endAt ? Math.max(0, (a.endAt - Date.now()) / 1000) : a.remaining;
+}
+
+function fmt(sec) {
+  const s = Math.ceil(sec);
+  return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+}
+
+function renderFocus() {
+  const a = state.active;
+  const task = a && byId(a.id);
+  if (!task) return;
+  makeTags(task, $('f-tags'));
+  if (a.stretch) {
+    const s = document.createElement('span');
+    s.className = 'tag'; s.textContent = t('stretch');
+    $('f-tags').append(s);
+  }
+  $('f-title').textContent = task.title;
+  renderClock();
+}
+
+function renderClock() {
+  const a = state.active;
+  if (!a) return;
+  const rem = remainingNow();
+  const up = a.started && rem <= 0;
+  $('f-clock').textContent = fmt(rem);
+  $('f-bar').style.width = (100 * (1 - rem / a.total)) + '%';
+  $('f-timeup').hidden = !up;
+  $('f-timer').hidden = up;
+  $('f-timer').textContent = a.endAt ? t('pause') : a.started ? t('resume') : t('startTimer');
+  $('f-status').textContent = up ? '' : a.endAt ? t('running') : a.started ? t('paused') : t('ready');
+}
+
+function tick() {
+  const a = state.active;
+  if (!a || !a.endAt) return;
+  if (remainingNow() <= 0) {
+    a.remaining = 0; a.endAt = null; save();
+    stopTicking();
+    if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+  }
+  renderClock();
+}
+function startTicking() { stopTicking(); tickId = setInterval(tick, 250); }
+function stopTicking() { clearInterval(tickId); tickId = null; }
+
+$('f-timer').addEventListener('click', () => {
+  const a = state.active;
+  if (!a) return;
+  if (a.endAt) {
+    a.remaining = remainingNow(); a.endAt = null; stopTicking();
+  } else {
+    a.started = true; a.endAt = Date.now() + a.remaining * 1000; startTicking();
+  }
+  save(); renderClock();
+});
+
+$('f-more').addEventListener('click', () => {
+  const a = state.active;
+  a.total += 300; a.remaining = 300; a.endAt = Date.now() + 300 * 1000;
+  save(); startTicking(); renderClock();
+});
+
+// Conferma sempre se il timer è stato avviato e non è ancora scaduto
+let pendingLeave = null;
+function guardLeave(action) {
+  const a = state.active;
+  const rem = remainingNow();
+  if (!a || !a.started || rem <= 0) { action(); return; }
+  const almost = 1 - rem / a.total >= 0.75;
+  $('c-title').textContent = t(almost ? 'almostTitle' : 'startedTitle');
+  $('c-body').textContent = t(almost ? 'almostBody' : 'startedBody');
+  pendingLeave = action;
+  $('confirm').hidden = false;
+  $('c-stay').focus();
+}
+$('c-stay').addEventListener('click', () => { pendingLeave = null; $('confirm').hidden = true; });
+$('c-leave').addEventListener('click', () => {
+  $('confirm').hidden = true;
+  const fn = pendingLeave; pendingLeave = null;
+  if (fn) fn();
+});
+
+function closeFocus() { stopTicking(); state.active = null; save(); }
+
+$('f-skip').addEventListener('click', () => guardLeave(() => {
+  skipped.add(state.active.id);
+  closeFocus();
+  pick();
+}));
+
+$('f-done').addEventListener('click', () => {
+  const task = state.active && byId(state.active.id);
+  if (task) { task.done = true; task.doneAt = Date.now(); state.stats.done += 1; }
+  closeFocus();
+  if (navigator.vibrate) navigator.vibrate(40);
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const today = state.tasks.filter((x) => x.done && x.doneAt >= start.getTime()).length;
+  $('win-sub').textContent = STR[lang].winToday(today);
+  show('win');
+});
+
+$('win-next').addEventListener('click', pick);
+$('win-stop').addEventListener('click', () => { resetForm(); show('dump'); });
+
+/* ---------- Indietro ---------- */
+$('back').addEventListener('click', () => {
+  if (current === 'focus') { guardLeave(() => { closeFocus(); show('now'); }); return; }
+  if (editingId) { resetForm(); show('list'); return; }
+  if (current === 'none' || current === 'win') { show('now'); return; }
+  resetForm(); show('dump');
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && current === 'focus') tick();
+});
+
+/* ---------- Toast ---------- */
+let toastTimer = null, undoFn = null;
+function toast(msg, onUndo) {
+  clearTimeout(toastTimer);
+  $('toast-msg').textContent = msg;
+  undoFn = onUndo || null;
+  $('toast-undo').hidden = !undoFn;
+  $('toast').classList.add('show');
+  toastTimer = setTimeout(() => { $('toast').classList.remove('show'); undoFn = null; }, undoFn ? 5000 : 1600);
+}
+$('toast-undo').addEventListener('click', () => {
+  if (undoFn) undoFn();
+  undoFn = null;
+  $('toast').classList.remove('show');
+});
+
+/* ---------- Contatore anonimo (resta sul dispositivo) ---------- */
+function trackDay() {
+  const d = new Date();
+  const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  if (!state.stats.since) state.stats.since = today;
+  if (state.stats.lastDay !== today) { state.stats.days += 1; state.stats.lastDay = today; save(); }
+}
+function feedbackHref() {
+  const q = new URLSearchParams({
+    days: state.stats.days, done: state.stats.done, since: state.stats.since || '', v: VERSION
+  });
+  return FEEDBACK_URL + '?' + q.toString();
+}
+$('feedback').addEventListener('click', () => { $('feedback').href = feedbackHref(); });
+
+/* ---------- Backup ---------- */
+const openSheet = (id) => { $(id).hidden = false; };
+const closeSheet = (id) => { $(id).hidden = true; };
+$('open-backup').addEventListener('click', () => openSheet('sheet-backup'));
+$('bk-close').addEventListener('click', () => closeSheet('sheet-backup'));
+
+$('bk-export').addEventListener('click', () => {
+  const data = JSON.stringify({ app: 'nowish', version: VERSION, exportedAt: new Date().toISOString(), data: state }, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'nowish-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  closeSheet('sheet-backup');
+  toast(t('exported'));
+});
+
+$('bk-import').addEventListener('click', () => $('bk-file').click());
+$('bk-file').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    const d = parsed && parsed.app === 'nowish' ? parsed.data : null;
+    const ok = d && Array.isArray(d.tasks) && d.tasks.every((x) =>
+      x && typeof x.id === 'string' && typeof x.title === 'string' && [1, 2, 3].includes(x.energy) && TIMES.includes(x.time));
+    if (!ok) throw new Error('invalid');
+    const previous = JSON.stringify(state);
+    const def = defaults();
+    state = {
+      ...def, ...d, active: null,
+      prefs: { ...def.prefs, ...d.prefs }, now: { ...def.now, ...d.now },
+      stats: { ...def.stats, ...d.stats }, ui: { ...def.ui, ...d.ui }
+    };
+    save(); closeSheet('sheet-backup'); resetForm(); show('dump');
+    toast(t('imported'), () => { state = JSON.parse(previous); save(); resetForm(); show('dump'); });
+  } catch (err) {
+    toast(t('badFile'));
+  }
+});
+
+/* ---------- Invito all'installazione ---------- */
+const isStandalone = () => window.navigator.standalone === true ||
+  (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const bannerSnoozed = () => Date.now() - (state.ui.bannerHiddenAt || 0) < 14 * 24 * 3600 * 1000;
+let installEvent = null;
+
+function showBanner(kind) {
+  if (isStandalone() || bannerSnoozed()) return;
+  $('install-text').textContent = t(kind === 'ios' ? 'iosBanner' : 'androidBanner');
+  $('install-go').textContent = t(kind === 'ios' ? 'showHow' : 'install');
+  $('install-go').dataset.kind = kind;
+  $('install-banner').hidden = false;
+}
+function hideBanner() {
+  $('install-banner').hidden = true;
+  state.ui.bannerHiddenAt = Date.now();
+  save();
+}
+$('install-later').addEventListener('click', hideBanner);
+$('install-go').addEventListener('click', async () => {
+  if ($('install-go').dataset.kind === 'ios') { openSheet('sheet-ios'); return; }
+  if (installEvent) {
+    installEvent.prompt();
+    await installEvent.userChoice.catch(() => null);
+    installEvent = null;
+  }
+  $('install-banner').hidden = true;
+});
+$('ios-ok').addEventListener('click', () => { closeSheet('sheet-ios'); hideBanner(); });
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installEvent = e;
+  showBanner('android');
+});
+window.addEventListener('appinstalled', () => { $('install-banner').hidden = true; });
+
+/* ---------- Offline (service worker) ---------- */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').catch(() => {});
+  });
+}
+
+/* ---------- Avvio ---------- */
+trackDay();
+if (isIOS()) showBanner('ios');
+applyStrings();
+setTheme(document.documentElement.dataset.theme, false);
+resetForm();
+if (state.active && byId(state.active.id) && !byId(state.active.id).done) {
+  renderFocus();
+  show('focus');
+  if (state.active.endAt) { tick(); if (state.active.endAt) startTicking(); }
+} else {
+  state.active = null;
+  show('dump');
+}
+}
+</script>
+</body>
+</html>
