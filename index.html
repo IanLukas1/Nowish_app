@@ -88,6 +88,22 @@
   .chip[data-e="2"][aria-pressed="true"] { background: var(--e2-bg); color: var(--e2); border-color: var(--e2); }
   .chip[data-e="3"][aria-pressed="true"] { background: var(--e3-bg); color: var(--e3); border-color: var(--e3); }
 
+  .soon-toggle {
+    width: 100%; height: 52px; margin-top: 16px; padding: 0 16px; border-radius: 14px;
+    background: var(--card); display: flex; align-items: center; justify-content: space-between;
+  }
+  .soon-label { display: flex; align-items: center; gap: 10px; }
+  .soon-label svg { width: 20px; height: 20px; color: var(--muted); }
+  .switch { width: 44px; height: 26px; border-radius: 13px; background: var(--t-bg); position: relative; transition: background .2s; }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--bg); transition: transform .2s;
+  }
+  .soon-toggle[aria-pressed="true"] .switch { background: var(--accent); }
+  .soon-toggle[aria-pressed="true"] .switch::after { transform: translateX(18px); }
+  .soon-toggle[aria-pressed="true"] .soon-label svg { color: var(--accent); }
+  .tag.soon { background: var(--accent); color: var(--on-accent); }
+
   .actions { display: flex; gap: 10px; margin-top: 24px; }
   .actions .btn { flex: 1; }
   .btn { flex: none; height: 56px; border-radius: 16px; font-size: 17px; background: var(--card); width: 100%; }
@@ -227,6 +243,14 @@
         <button type="button" class="chip" data-v="30">30m</button>
         <button type="button" class="chip" data-v="60">60m+</button>
       </div>
+      <button type="button" class="soon-toggle" id="soon" aria-pressed="false">
+        <span class="soon-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>
+          <span data-t="soon"></span>
+        </span>
+        <span class="switch" aria-hidden="true"></span>
+      </button>
+
       <div class="actions">
         <button type="button" class="btn" id="cancel" data-t="cancel" hidden></button>
         <button type="submit" class="btn strong" id="submit" data-t="add"></button>
@@ -386,6 +410,7 @@ const STR = {
     noTasks: 'No tasks yet. Empty your head first.',
     moreTime: 'I have more time', addTask: 'Add a task',
     harder: 'Try a slightly harder one', stretch: 'A bit of a stretch',
+    soon: 'Due soon',
     feedback: "Suggest a feature · What's next", backup: 'Backup', close: 'Close',
     backupBody: 'Your tasks live only on this device. Save a copy now and then, or move them to a new phone.',
     exportBackup: 'Export backup', importBackup: 'Import backup',
@@ -479,6 +504,10 @@ function getChoice(group) {
   const b = group.querySelector('[aria-pressed="true"]');
   return b ? Number(b.dataset.v) : null;
 }
+const setSoon = (on) => $('soon').setAttribute('aria-pressed', String(!!on));
+const getSoon = () => $('soon').getAttribute('aria-pressed') === 'true';
+$('soon').addEventListener('click', () => setSoon(!getSoon()));
+
 document.querySelectorAll('.chips').forEach((group) => {
   group.addEventListener('click', (e) => {
     const b = e.target.closest('.chip');
@@ -494,6 +523,7 @@ function resetForm() {
   $('title').value = '';
   setChoice($('energy'), state.prefs.energy);
   setChoice($('time'), state.prefs.time);
+  setSoon(false);
   $('form-title').textContent = t('dumpTitle');
   $('submit').textContent = t('add');
   $('cancel').hidden = true;
@@ -507,14 +537,15 @@ $('form').addEventListener('submit', (e) => {
   if (!title) { toast(t('needTitle')); $('title').focus(); return; }
   const energy = getChoice($('energy'));
   const time = getChoice($('time'));
+  const soon = getSoon();
 
   if (editingId) {
     const task = byId(editingId);
-    if (task) Object.assign(task, { title, energy, time });
+    if (task) Object.assign(task, { title, energy, time, soon });
     save(); toast(t('saved')); resetForm(); show('list');
     return;
   }
-  state.tasks.push({ id: uid(), title, energy, time, created: Date.now(), done: false });
+  state.tasks.push({ id: uid(), title, energy, time, soon, created: Date.now(), done: false });
   state.prefs = { energy, time };
   save(); resetForm(); renderCount(); toast(t('added'));
   $('title').focus();
@@ -528,6 +559,7 @@ function startEdit(id) {
   $('title').value = task.title;
   setChoice($('energy'), task.energy);
   setChoice($('time'), task.time);
+  setSoon(task.soon);
   $('form-title').textContent = t('editTitle');
   $('submit').textContent = t('save');
   $('cancel').hidden = false;
@@ -547,6 +579,11 @@ function makeTags(task, box) {
   const tt = document.createElement('span');
   tt.className = 'tag'; tt.textContent = timeLabel(task.time);
   box.replaceChildren(te, tt);
+  if (task.soon) {
+    const ts = document.createElement('span');
+    ts.className = 'tag soon'; ts.textContent = t('soon');
+    box.prepend(ts);
+  }
 }
 
 function renderCount() { $('count').textContent = openTasks().length; }
@@ -635,7 +672,22 @@ function pick() {
     fresh = pool.filter((x) => x.id !== lastId);
     if (!fresh.length) fresh = pool;
   }
-  openFocus(fresh[Math.floor(Math.random() * fresh.length)]);
+  openFocus(weightedPick(fresh));
+}
+
+// "Due soon" pesa 3 volte tanto; ogni giorno di attesa aggiunge un po' di peso (fino a 7 giorni)
+function weightedPick(list) {
+  const day = 24 * 3600 * 1000;
+  const weights = list.map((x) => {
+    const age = Math.min(7, Math.max(0, (Date.now() - (x.created || Date.now())) / day));
+    return (x.soon ? 3 : 1) * (1 + age * 0.15);
+  });
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < list.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return list[i];
+  }
+  return list[list.length - 1];
 }
 
 $('none-more').addEventListener('click', () => {
@@ -646,7 +698,7 @@ $('none-more').addEventListener('click', () => {
 });
 $('none-harder').addEventListener('click', () => {
   const pool = harderPool();
-  if (pool.length) openFocus(pool[Math.floor(Math.random() * pool.length)], true);
+  if (pool.length) openFocus(weightedPick(pool), true);
 });
 $('none-add').addEventListener('click', () => { resetForm(); show('dump'); $('title').focus(); });
 
